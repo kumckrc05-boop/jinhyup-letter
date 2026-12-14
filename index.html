@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>진료협력센터 주간 뉴스레터 구독 취소</title>
+<!--
+  구독 취소 화면 (GitHub Pages에 올리는 파일).
+  이 파일을 직접 고치지 말 것: npm run unsub-setup 이 웹앱 주소를 채워 pages/index.html 을 만든다.
+  메일 하단 링크: https://<계정>.github.io/<저장소>/?t=<받는 사람별 코드>
+  기록은 구독 취소 웹앱(Apps Script)이 한다. 쿠키 없이 요청하므로 구글 로그인 상태와 상관없이 동작한다.
+  인터넷 익스플로러 11에서도 동작하도록 ES5 + XMLHttpRequest 만 쓴다.
+-->
+<style>
+  body { margin: 0; background: #f4f5f8; color: #1f2421; letter-spacing: -0.3px;
+         font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; }
+  .wrap { max-width: 520px; margin: 72px auto; padding: 0 20px; text-align: center; font-size: 16px; line-height: 1.7; }
+  .sub { color: #5f6b64; font-size: 14px; }
+  .date { font-size: 14px; margin-top: 24px; }
+  button { margin-top: 28px; background: #1d5c3f; color: #fff; border: 0; border-radius: 8px; padding: 13px 26px;
+           font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  button.ghost { background: #fff; color: #1d5c3f; border: 1px solid #1d5c3f; }
+  button[disabled] { opacity: .6; cursor: default; }
+</style>
+</head>
+<body>
+<div class="wrap" id="box"><p class="sub">확인 중입니다…</p></div>
+<script>
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycby7ukqTV_VRRTEqqUai7EpEEM8uXVutyLriu1urX7fHJykpCP6wKs4TamUleAsUqFJsXw/exec';
+  var NAME = '진료협력센터 주간 뉴스레터';
+  var CONTACT = 'krc05@kuh.ac.kr';
+  var box = document.getElementById('box');
+  var m = /[?&]t=([A-Za-z0-9_-]{16,64})/.exec(location.search);
+  var T = m ? m[1] : '';
+
+  function call(api, ok, fail) {
+    var x = new XMLHttpRequest();
+    x.open('GET', API + '?api=' + api + '&t=' + encodeURIComponent(T) + '&_=' + new Date().getTime(), true);
+    x.timeout = 30000;
+    x.onload = function () {
+      var d = null;
+      try { d = JSON.parse(x.responseText); } catch (e) { return fail(); }
+      if (!d || d.error) return fail();
+      ok(d);
+    };
+    x.onerror = fail;
+    x.ontimeout = fail;
+    x.send();
+  }
+
+  function show(html) { box.innerHTML = html; }
+  function b(s) { return '<b>' + s + '</b>'; }
+  function failHtml() {
+    return '<p>처리하지 못했습니다. 잠시 후 다시 시도해 주세요.</p>' +
+      '<p class="sub">계속 안 되면 ' + CONTACT + ' 로 제목에 "구독 취소"라고 적어 메일을 보내 주세요.</p>';
+  }
+  function askHtml() {
+    return '<p>' + b(NAME) + ' 수신을 거부하시겠습니까?</p><button id="btn">수신거부하기</button>';
+  }
+  function doneHtml(when) {
+    return '<p>' + b(NAME) + ' 수신을 거부했습니다.</p><p class="sub">다음 호부터 발송되지 않습니다.</p>' +
+      '<p class="date">' + when + '</p><button id="btn">다시 구독하기</button>';
+  }
+  function resubHtml() {
+    return '<p>' + b(NAME) + ' 를 다시 구독했습니다.</p><p class="sub">다음 호부터 다시 받아 보실 수 있습니다.</p>' +
+      '<button id="btn" class="ghost">수신거부하기</button>';
+  }
+  function bind(api) {
+    var btn = document.getElementById('btn');
+    btn.onclick = function () {
+      var label = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '처리 중…';
+      call(api, function (d) {
+        if (api === 'unsubscribe') { show(doneHtml(d.when)); bind('resubscribe'); }
+        else { show(resubHtml()); bind('unsubscribe'); }
+      }, function () {
+        btn.disabled = false;
+        btn.innerHTML = label;
+        alert('처리하지 못했습니다. 잠시 후 다시 눌러 주세요.');
+      });
+    };
+  }
+
+  if (!T) {
+    show('<p>링크가 올바르지 않습니다.</p><p class="sub">메일 하단의 구독 취소 링크로 들어와 주세요. 문의: ' + CONTACT + '</p>');
+    return;
+  }
+  call('status', function (d) {
+    if (d.when) { show(doneHtml(d.when)); bind('resubscribe'); }
+    else { show(askHtml()); bind('unsubscribe'); }
+  }, function () { show(failHtml()); });
+})();
+</script>
+</body>
+</html>
